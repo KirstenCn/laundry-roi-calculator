@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>離子水洗滌 營運效益計算機（示範版）</title>
+<style>
+  :root{
+    --blue-900:#123a63; --blue-700:#1c5d99; --blue-500:#2e86c1; --blue-100:#eaf3fb;
+    --green-700:#1e7d4f; --green-100:#e8f5ee;
+    --amber-700:#9a6700; --amber-100:#fff4d6;
+    --red-700:#b3261e; --red-100:#fdecea;
+    --ink:#1c2733; --muted:#5b6b7b; --line:#d7e2ec; --bg:#f4f8fc; --card:#ffffff;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;}
+  header{background:linear-gradient(135deg,var(--blue-900),var(--blue-500));color:#fff;padding:22px 28px;}
+  header h1{margin:0;font-size:22px;}
+  header p{margin:6px 0 0;font-size:13px;opacity:.85;}
+  main{max-width:1180px;margin:0 auto;padding:20px 16px 60px;}
+  .toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0 18px;}
+  .toolbar label{font-weight:600;font-size:14px;}
+  select,input[type=text],input[type=number]{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:14px;background:#fff;max-width:100%;}
+  input[type=number]{width:110px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px;}
+  .card h2{margin:0 0 4px;font-size:16px;color:var(--blue-700);}
+  .card .hint{font-size:12.5px;color:var(--muted);margin:0 0 12px;}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0;border-bottom:1px dashed #edf2f7;flex-wrap:wrap;}
+  .row:last-child{border-bottom:none;}
+  .row>label{font-size:14px;flex:1;min-width:170px;}
+  .row small{display:block;color:var(--muted);font-size:12px;font-weight:400;}
+  .badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;margin-left:6px;vertical-align:1px;}
+  .badge.unv{background:var(--amber-100);color:var(--amber-700);}
+  .btn{background:var(--blue-700);color:#fff;border:none;border-radius:7px;padding:9px 18px;font-size:14px;cursor:pointer;}
+  .btn.ghost{background:#fff;color:var(--blue-700);border:1px solid var(--blue-700);}
+  .btn:hover{filter:brightness(1.1);}
+  .alert{border-radius:8px;padding:10px 14px;margin:8px 0;font-size:13.5px;}
+  .alert.warn{background:var(--amber-100);border:1px solid #e8cf8a;color:#6b4b00;}
+  .alert.bad{background:var(--red-100);border:1px solid #f3b6b1;color:var(--red-700);}
+  .alert.ok{background:var(--green-100);border:1px solid #bfe3cf;color:var(--green-700);}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:10px 0;}
+  .kpi{background:var(--blue-100);border-radius:9px;padding:12px 14px;}
+  .kpi.green{background:var(--green-100);}
+  .kpi .t{font-size:12.5px;color:var(--muted);}
+  .kpi .v{font-size:22px;font-weight:700;color:var(--blue-900);}
+  .kpi.green .v{color:var(--green-700);}
+  .kpi .s{font-size:12px;color:var(--muted);}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0;}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;}
+  th{background:var(--blue-100);color:var(--blue-900);}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;}
+  details{margin:6px 0;}
+  details summary{cursor:pointer;font-size:13.5px;color:var(--blue-700);font-weight:600;}
+  pre.trace{background:#0f2438;color:#cfe6ff;border-radius:8px;padding:12px 14px;font-size:12.5px;overflow-x:auto;white-space:pre-wrap;}
+  .tb{background:#fff;border:1px solid var(--line);border-left:4px solid var(--amber-700);border-radius:6px;padding:10px 14px;margin:8px 0;font-size:13.5px;}
+  .tb .en{color:var(--ink);font-family:Georgia,serif;margin-top:6px;}
+  .muted{color:var(--muted);font-size:12.5px;}
+  .modewrap{display:flex;gap:14px;align-items:center;background:var(--blue-100);border-radius:8px;padding:8px 14px;font-size:14px;flex-wrap:wrap;}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:20px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>離子水洗滌 營運效益計算機（示範版）</h1>
+  <p>輸入問卷資料 → 節省成本、產能釋放、投資回收期，每個數字附回推算式。示範版：內建資料皆為虛構範例。</p>
+</header>
+<main>
+
+<div class="toolbar">
+  <label>載入客戶範本：</label>
+  <select id="preset" onchange="applyPreset(this.value)">
+    <option value="">— 空白（新客戶）—</option>
+    <option value="demo">示範洗衣廠 Demo Laundry（虛構資料）</option>
+  </select>
+  <span style="display:none"><input type="radio" name="mode" value="conservative" checked></span>
+  <label>國家單價包：</label>
+  <select id="countryPack" onchange="applyCountry(this.value)">
+    <option value="">— 選國家自動帶入水電價 —</option>
+    <option value="palau">帛琉 Palau（2026-07 查證）</option>
+    <option value="ph">菲律賓 Metro Manila（2026-07 查證）</option>
+  </select>
+  <button class="btn" onclick="run()">計算</button>
+  <button class="btn ghost" id="advBtn" onclick="toggleAdv()">顯示進階設定</button>
+</div>
+
+<div class="card">
+  <h2>📥 快速匯入（貼上就好，不用逐格填）</h2>
+  <p class="hint">貼上問卷回覆或客戶摘要（中英皆可）→「解析文字」。圖片先圈選文字複製再貼，或請 Claude 轉成 JSON 後「匯入 JSON」。</p>
+  <textarea id="importText" rows="5" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13px;font-family:inherit" placeholder="例：30 台洗衣機、每台約 100 公斤、每台每天 5 趟，全廠總計約 150 趟/天、每月營運 30 天、每日耗水約 72,000 公升……"></textarea>
+  <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+    <button class="btn" onclick="doParse()">解析文字</button>
+    <button class="btn ghost" onclick="importJSON()">匯入 JSON</button>
+    <button class="btn ghost" onclick="exportJSON()">複製目前設定為 JSON</button>
+  </div>
+  <div id="parsed"></div>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>① 客戶營運資料</h2>
+    <p class="hint">灰字英文＝問卷原題。100% 產能＝每輪以滿載計。</p>
+    <div class="row"><label>客戶名稱<small>Company Name</small></label><input type="text" id="clientName" style="width:200px"></div>
+    <div class="row"><label>客戶類型<small>洗衣廠＝多接訂單納入回收試算；飯店＝不替客戶規劃接外單</small></label>
+      <select id="clientType"><option value="hotel">飯店自營洗衣房</option><option value="laundry">商業洗衣廠</option></select></div>
+    <div class="row"><label>洗衣機配置：容量 × 台數<small>Q1–Q2. Machines × capacity (kg)</small></label>
+      <div oninput="updateMachineSummary()">
+        <div><input type="number" id="mkg1" step="1" style="width:80px"> kg × <input type="number" id="mn1" step="1" style="width:60px"> 台</div>
+        <div style="margin-top:4px"><input type="number" id="mkg2" step="1" style="width:80px"> kg × <input type="number" id="mn2" step="1" style="width:60px"> 台</div>
+        <div style="margin-top:4px"><input type="number" id="mkg3" step="1" style="width:80px"> kg × <input type="number" id="mn3" step="1" style="width:60px"> 台</div>
+        <div class="muted" id="machineSummary" style="margin-top:4px">尚未填機台</div>
+      </div></div>
+    <div class="row"><label>每日輪數（每台平均，輪/天）<small>Q3. Wash cycles per day（給全廠總數就 ÷ 台數）</small></label><input type="number" id="cyclesPerDay" step="1"></div>
+    <div class="row"><label>每月營運天數<small>Q9. Operating days per month</small></label><input type="number" id="daysPerMonth" step="1"></div>
+    <div class="row"><label>現行洗程：預洗次數<small>Q5. Washing process — pre-wash</small></label><input type="number" id="bathsPre" step="1"></div>
+    <div class="row"><label>現行洗程：主洗次數<small>Q5 — main wash</small></label><input type="number" id="bathsMain" step="1"></div>
+    <div class="row"><label>現行洗程：漂洗次數<small>Q5 — rinse（寫 multiple 要追問）</small></label><input type="number" id="bathsRinse" step="1"></div>
+    <div class="row"><label>現行單輪洗程時間（分鐘）<small>問卷未問；預設 60</small></label><input type="number" id="washMin" step="5"></div>
+    <div class="row"><label>有蒸汽加熱洗滌？<small>Q6. Steam heating function（無→省蒸汽自動歸零）</small></label><input type="checkbox" id="hasSteam"></div>
+    <div class="row"><label>大燙機蒸汽（千卡/天）<small>問卷未問；沒有填 0</small></label><input type="number" id="ironingKcal" step="10000"></div>
+    <div class="row"><label>客戶申報每日用水（噸/天）<small>Q10. Daily water consumption（Q11 儲水槽容量別填這裡）</small></label><input type="number" id="reportedWater" step="0.5"></div>
+    <div class="row"><label>化學洗劑月費（US$/月）<small>Q12. Chemicals monthly cost（沒給就留空，自動用單價估）</small></label><input type="number" id="chemMonthly" step="10"></div>
+  </div>
+
+  <div class="card advcard" style="display:none">
+    <h2>② 當地單價與投資（每個客戶要重查）</h2>
+    <p class="hint">全部以美元計。平常用上面的「國家單價包」帶入就好；客戶給了水電帳單，把真實單價蓋進來（最準）。標「未確認」的請查證後更新。</p>
+    <div class="row"><label>自來水費（US$/噸）<small>不含污水處理</small></label><input type="number" id="waterFresh" step="0.01"></div>
+    <div class="row"><label>污水／廢水處理費（US$/噸）<small>依用水量計價才填；客戶說「廢水處理不貴」或另計就填 0～小額</small></label><input type="number" id="waterSewer" step="0.01"></div>
+    <div class="row"><label>商業電價（US$/度）</label><input type="number" id="elecRate" step="0.01"></div>
+    <div class="row"><label>鍋爐燃料價（US$/公升）<small>柴油或重油；無蒸汽客戶可不理</small></label><input type="number" id="fuelPrice" step="0.05"></div>
+    <div class="row"><label>當地幣別代號</label><input type="text" id="fxLabel" style="width:70px"></div>
+    <div class="row"><label>匯率（當地幣/US$）</label><input type="number" id="fx" step="0.1"></div>
+    <div class="row"><label>設備投資（US$）<small>離子水設備報價，不含安裝運費關稅</small></label><input type="number" id="equip" step="1000"></div>
+    <div class="row"><label>年新增耗材 低估（US$/年）</label><input type="number" id="consumLow" step="500"></div>
+    <div class="row"><label>年新增耗材 高估（US$/年）</label><input type="number" id="consumHigh" step="500"></div>
+    <div class="row"><label>年保養成本（US$/年）</label><input type="number" id="maint" step="500"></div>
+    <div class="row"><label>接單邊際貢獻 低估（US$/kg）<small>只有「商業洗衣廠」用到：多接訂單每公斤扣掉水電洗劑等變動成本後賺的錢</small></label><input type="number" id="marginLow" step="0.05"></div>
+    <div class="row"><label>接單邊際貢獻 高估（US$/kg）<small>低～高兩個值畫出區間，避免單點數字被挑戰</small></label><input type="number" id="marginHigh" step="0.05"></div>
+  </div>
+
+  <div class="card advcard" style="display:none">
+    <h2>③ 假設係數（進階，通常不用動）</h2>
+    <p class="hint">物理公式與產業慣用值；改了會直接反映在回推過程。</p>
+    <div class="row"><label>每缸用水（公升/kg/缸）<small>傳統 5 缸洗程約 33 L/kg → 每缸約 6.6</small></label><input type="number" id="lpkgBath" step="0.1" value="6.6"></div>
+    <div class="row"><label>離子水洗程缸數<small>「缸」＝洗衣機進一次水、洗完排掉的一個循環；預洗/主洗/漂洗各算一缸。離子水 1 主洗＋1 漂洗＝2 缸</small></label><input type="number" id="bathsAfter" step="1" value="2"></div>
+    <div class="row"><label>洗程時間縮短（%）</label><input type="number" id="timeReduce" step="5" value="50"></div>
+    <div class="row"><label>主洗熱水佔總用水（%）<small>🌍 跟國家有關：熱帶低、寒帶高</small></label><input type="number" id="heatShare" step="1" value="15"></div>
+    <div class="row"><label>加熱溫差（°C）<small>🌍 跟國家有關：目標溫度 − 當地自來水溫（例：熱帶 28→60＝32）</small></label><input type="number" id="deltaT" step="1" value="32"></div>
+    <div class="row"><label>鍋爐熱效率（%）</label><input type="number" id="boilerEff" step="5" value="60"></div>
+    <div class="row"><label>脫水後殘水率（%）</label><input type="number" id="residual" step="5" value="50"></div>
+    <div class="row"><label>水汽化熱（千卡/kg）</label><input type="number" id="latent" step="10" value="600"></div>
+    <div class="row"><label>烘乾熱效率（%）</label><input type="number" id="dryerEff" step="5" value="50"></div>
+    <div class="row"><label>燃料熱值（千卡/公升）<small>🌍 跟國家有關：柴油/重油/LPG/天然氣不同</small></label><input type="number" id="fuelKcal" step="100" value="8500"></div>
+    <div class="row"><label>每日產水時數（小時）<small>離子水機一天能開幾小時；有儲水塔可拉長</small></label><input type="number" id="prodHours" step="1" value="20"></div>
+    <div class="row"><label>耗材費（US$/m³ 離子水）<small>示例值；請依設備商報價修改</small></label><input type="number" id="consumRate" step="0.1" value="4.0"></div>
+    <div class="row"><label>洗劑估算單價（US$/kg 洗滌量）<small>🌍 跟國家有關（市場價）；產業參考值，最好用客戶帳單蓋過</small></label><input type="number" id="chemPerKg" step="0.005" value="0.03"></div>
+    <div class="row"><label>計入洗衣機省電？<small>保守做法可不計入；客戶電費占比高時建議打開</small></label><input type="checkbox" id="elecInclude"></div>
+    <div class="row"><label>洗衣機每輪耗電（度/輪）</label><input type="number" id="washerKWh" step="0.5" value="6"></div>
+    <div class="row"><label>節水基準<small>「自動」＝取理論值和申報值中較小的（比較保守）</small></label>
+      <select id="waterBasisMode"><option value="auto">自動（取較小者）</option><option value="theoretical">理論值</option><option value="reported">申報值</option></select></div>
+  </div>
+</div>
+
+<div id="out" style="display:none">
+  <div class="card"><h2>🔍 防呆檢查</h2><div id="warnings"></div></div>
+  <div class="card"><h2>📌 現況成本基準（每月）</h2><div id="baseline"></div></div>
+  <div class="card"><h2>💰 第一層：省下來的錢（不含接新生意）</h2><div id="savings"></div></div>
+  <div class="card"><h2>🏭 第二層：多出來的產能與投資回收</h2><div id="capacity"></div></div>
+  <div class="card"><h2>🔧 機型與耗材初估</h2><div id="models"></div></div>
+  <div class="card"><h2>✉️ 要回問客戶的問題（turn-back）</h2>
+    <p class="hint">直接複製英文段落貼進 email。</p>
+    <div id="turnbacks"></div>
+    <button class="btn ghost" onclick="copyTurnbacks()">複製全部英文問句</button>
+  </div>
+  <div class="card"><h2>🧮 回推過程（每個數字怎麼來）</h2>
+    <div id="trace"></div>
+    <button class="btn ghost" onclick="copyTrace()">複製全部回推過程</button>
+  </div>
+</div>
+
+<footer>離子水洗滌效益計算機（示範版）｜Yoshi Design Lab</footer>
+</main>
+
+<script id="calc-core">
+/* 純計算核心：不碰畫面，可單獨丟進 node 驗證。
+   輸入 inp 物件，回傳 {..結果, warnings[], turnbacks[], trace[]} */
+function calcCore(inp){
+  const T=[], W=[], TB=[];
+  const t=(s)=>T.push(s);
+
+  // --- 量體 ---
+  const kgDay = inp.kgPerCycle * inp.cyclesPerDay;
+  const kgMonth = kgDay * inp.daysPerMonth;
+  const tonsMonth = kgMonth/1000;
+  if(inp.machinesDesc) t(`機台配置 = ${inp.machinesDesc} → 全廠同開一輪 = ${inp.kgPerCycle} kg`);
+  t(`每日洗滌量 = ${inp.kgPerCycle} kg/輪（全廠合計）× ${inp.cyclesPerDay} 輪/天（每台平均）= ${fmt(kgDay)} kg/天（100% 滿載口徑）`);
+  t(`每月洗滌量 = ${fmt(kgDay)} × ${inp.daysPerMonth} 天 = ${fmt1(tonsMonth)} 噸/月`);
+
+  // --- 洗程缸數與節水比 ---
+  const bathsBefore = inp.bathsPre + inp.bathsMain + inp.bathsRinse;
+  let waterSavePct;
+  if(inp.mode==='original'){
+    waterSavePct = 1.0;
+    t(`節水比例（原版口徑）= 100%（樂觀口徑，示範版未使用）`);
+  } else {
+    waterSavePct = 1 - inp.bathsAfter/bathsBefore;
+    t(`節水比例 = 1 − 改後缸數 ${inp.bathsAfter} ÷ 改前缸數 ${bathsBefore}（${inp.bathsPre}預洗+${inp.bathsMain}主洗+${inp.bathsRinse}漂洗）= ${pct(waterSavePct)}`);
+  }
+
+  // --- 用水基準（防呆）---
+  const lpkg = inp.lpkgBath * bathsBefore;
+  const theoWater = kgDay * lpkg / 1000;
+  t(`理論用水 = ${fmt(kgDay)} kg × ${bathsBefore} 缸 × ${inp.lpkgBath} L/kg/缸 = ${fmt1(theoWater)} 噸/天`);
+  let basisWater, basisNote;
+  if(inp.mode==='original'){ basisWater=theoWater; basisNote='理論值（原版口徑固定用理論值）'; }
+  else if(inp.waterBasisMode==='theoretical'){ basisWater=theoWater; basisNote='理論值（手動指定）'; }
+  else if(inp.waterBasisMode==='reported'){ basisWater=inp.reportedWaterM3; basisNote='申報值（手動指定）'; }
+  else { basisWater=Math.min(theoWater, inp.reportedWaterM3||theoWater); basisNote='自動：取理論值與申報值較小者（保守）'; }
+  t(`節水基準 = ${fmt1(basisWater)} 噸/天（${basisNote}）`);
+
+  const ratio = inp.reportedWaterM3>0 ? inp.reportedWaterM3/theoWater : null;
+  if(ratio!==null && ratio>1.5){
+    W.push({lv:'warn', msg:`申報用水 ${fmt1(inp.reportedWaterM3)} 噸/天 是理論值的 ${ratio.toFixed(1)} 倍，很可能含洗衣房以外的用水（常見情況：誤填成全館總水表）。試算已改用較小的基準 ${fmt1(basisWater)} 噸/天。`});
+    TB.push({zh:'確認申報用水是否為洗衣房獨立水表',
+      en:`Regarding the reported daily water consumption of ${fmt(inp.reportedWaterM3)} m³/day: based on your machine capacity and daily cycles, the laundry process alone would theoretically use about ${fmt1(theoWater)} m³/day. Could you confirm whether the reported figure comes from a dedicated water meter for the laundry facility, or is estimated from the total water bill of the whole property? This directly affects the water-saving and ROI calculation.`});
+  }
+  if(ratio!==null && ratio<0.6){
+    W.push({lv:'bad', msg:`申報用水 ${fmt1(inp.reportedWaterM3)} 噸/天 只有理論值（${fmt1(theoWater)} 噸/天）的 ${pct(ratio)}，等於每公斤布只用 ${(inp.reportedWaterM3*1000/kgDay).toFixed(1)} 公升水——低於任何傳統洗程的合理範圍（約 15~35 L/kg）。可能：輪數/滿載率灌水、或申報只算自來水進水（廠內有回收水）。節省金額已保守地以申報值為基準，但實際輪數需要客戶確認。`});
+    TB.push({zh:'確認用水量與實際輪數兜不兜得起來',
+      en:`Your reported water consumption of ${fmt(inp.reportedWaterM3)} m³/day, divided by the stated throughput (${inp.cyclesPerDay} cycles × ${inp.kgPerCycle} kg), works out to only ${(inp.reportedWaterM3*1000/kgDay).toFixed(1)} liters per kg of linen — far below the typical 15–35 L/kg for a wash process with multiple rinses. Could you help us confirm: (1) is the ${fmt(inp.reportedWaterM3)} m³ figure metered at the laundry equipment, or is it the fresh-water intake only (e.g. with water recycling in place)? (2) what is the actual average number of cycles per machine per day, and the typical load level per cycle? This ensures our savings estimate matches your real operation.`});
+  }
+  if(ratio!==null && ratio>=0.6 && ratio<=1.5){
+    W.push({lv:'ok', msg:`申報用水與理論值相差 ${pct(Math.abs(1-ratio))}，在合理範圍內。`});
+  }
+
+  // --- 水費節省 ---
+  const waterSaveDay = basisWater * waterSavePct;
+  const waterCostMonth = basisWater * inp.daysPerMonth * inp.waterRate;
+  const waterSaveYr = waterSaveDay * inp.daysPerMonth * 12 * inp.waterRate;
+  t(`水費基準 = ${fmt1(basisWater)} 噸/天 × ${inp.daysPerMonth} 天 × $${inp.waterRate}/噸${inp.waterFresh!=null?`（自來水 $${inp.waterFresh}＋污水 $${inp.waterSewer}）`:''} = $${fmt(waterCostMonth)}/月`);
+  t(`年省水費 = ${fmt1(basisWater)} × ${pct(waterSavePct)} × ${inp.daysPerMonth} 天 × 12 月 × $${inp.waterRate} = $${fmt(waterSaveYr)}/年`);
+
+  // --- 蒸汽 ---
+  let steamKcalDay=0, steamCostMonth=0, steamSaveYr=0, heatKcal=0;
+  if(inp.hasSteam){
+    heatKcal = basisWater*1000 * inp.heatShare/100 * inp.deltaT / (inp.boilerEff/100);
+    const dryKcal = kgDay * inp.residual/100 * inp.latent / (inp.dryerEff/100);
+    steamKcalDay = heatKcal + dryKcal + inp.ironingKcal;
+    const fuelLDay = steamKcalDay / inp.fuelKcal;
+    steamCostMonth = fuelLDay * inp.fuelPrice * inp.daysPerMonth;
+    t(`蒸汽-燒熱水 = ${fmt1(basisWater)}噸×${inp.heatShare}%×1000×${inp.deltaT}°C÷${inp.boilerEff}% = ${fmt(heatKcal)} 千卡/天`);
+    t(`蒸汽-烘乾 = ${fmt(kgDay)}kg×${inp.residual}%×${inp.latent}÷${inp.dryerEff}% = ${fmt(dryKcal)} 千卡/天`);
+    t(`蒸汽-大燙機 = ${fmt(inp.ironingKcal)} 千卡/天；合計 ${fmt(steamKcalDay)} 千卡/天 ÷ ${inp.fuelKcal} 千卡/L = ${fmt1(fuelLDay)} L/天`);
+    t(`蒸汽燃料費 = ${fmt1(fuelLDay)} L × $${inp.fuelPrice} × ${inp.daysPerMonth} 天 = $${fmt(steamCostMonth)}/月`);
+    if(inp.mode==='original'){
+      steamSaveYr = steamCostMonth*12*0.35;
+      t(`年省蒸汽（原版口徑）= 總蒸汽費 $${fmt(steamCostMonth*12)} × 35%（樂觀口徑，示範版未使用）= $${fmt(steamSaveYr)}/年`);
+    } else {
+      steamSaveYr = heatKcal/inp.fuelKcal*inp.fuelPrice*inp.daysPerMonth*12;
+      t(`年省蒸汽（保守口徑）= 只省「燒熱水」段：${fmt(heatKcal)}千卡/天 ÷ ${inp.fuelKcal} × $${inp.fuelPrice} × ${inp.daysPerMonth} × 12 = $${fmt(steamSaveYr)}/年（烘乾與整燙照舊）`);
+    }
+  } else {
+    t(`此客戶無蒸汽加熱 → 蒸汽成本與節省 = 0`);
+  }
+
+  // --- 化學洗劑 ---
+  let chemMonth, chemNote='客戶提供';
+  if(inp.chemMonthly>0){ chemMonth = inp.chemMonthly; }
+  else {
+    chemMonth = kgMonth * inp.chemPerKg;
+    chemNote = `估算（${inp.chemPerKg} US$/kg，未經客戶確認）`;
+    W.push({lv:'warn', msg:`化學洗劑月費客戶未提供，以 $${inp.chemPerKg}/kg 估為 $${fmt(chemMonth)}/月（產業參考約 $0.03~0.06/kg；大宗採購通常較低）。務必 turn-back 確認。`});
+    TB.push({zh:'請客戶提供洗劑月支出', en:`Could you share your approximate monthly spend on laundry chemicals (detergent, bleach, softener, etc.)? Since ionized water eliminates chemical usage entirely, this is one of the largest and most certain savings items, and we would rather use your real figure than an industry estimate.`});
+  }
+  const chemSaveYr = chemMonth*12;
+  t(`化學洗劑 = $${fmt(chemMonth)}/月（${chemNote}）→ 年省（↓100%）= $${fmt(chemSaveYr)}/年`);
+
+  // --- 洗衣機省電（選配）---
+  let elecSaveYr=0, washerElecMonth=0;
+  if(inp.elecInclude){
+    const machCycles = inp.totalCycles||inp.cyclesPerDay;
+    washerElecMonth = machCycles*inp.washerKWh*inp.daysPerMonth;
+    elecSaveYr = washerElecMonth*(inp.timeReduce/100)*inp.elecRate*12;
+    t(`洗衣機電費 = 每日機台總輪數 ${machCycles} 輪 × ${inp.washerKWh} 度 × ${inp.daysPerMonth} 天 = ${fmt(washerElecMonth)} 度/月；年省電 = ×${inp.timeReduce}%×$${inp.elecRate}×12 = $${fmt(elecSaveYr)}/年`);
+    W.push({lv:'warn', msg:`洗衣機每輪耗電 ${inp.washerKWh} 度是推估值（未確認），省電金額 $${fmt(elecSaveYr)}/年僅供參考，建議跟客戶要電費單拆分後再定稿。`});
+  } else {
+    t(`省電效益未計入（保守做法）`);
+  }
+
+  // --- 離子水需求、機型、耗材與設備用電（先算，因為淨節省要扣設備用電）---
+  const ionizedDay = basisWater * (inp.bathsAfter/bathsBefore);
+  const ionizedYrM3 = ionizedDay * inp.daysPerMonth * 12;
+  const consumRate = inp.consumRate||4.2;
+  const consumCalcYr = ionizedYrM3 * consumRate;
+  const prodHours = inp.prodHours||20;
+  const demandLph = ionizedDay*1000/prodHours;
+  t(`離子水需求 = 節水基準 ${fmt1(basisWater)} 噸/天 × (改後 ${inp.bathsAfter} 缸 ÷ 改前 ${bathsBefore} 缸) = ${fmt1(ionizedDay)} 噸/天`);
+  t(`需要產水速率 = ${fmt1(ionizedDay)} 噸 × 1000 ÷ ${prodHours} 小時 = ${fmt(demandLph)} 公升/小時`);
+  t(`年耗材 = ${fmt(ionizedYrM3)} m³/年 × $${consumRate}/m³（費率為示例值）= $${fmt(consumCalcYr)}/年`);
+  const MODELS=[];
+  let machineSel={tier:'generic', name:'依產水需求向設備商選型', price:null, kwFull:null, runH:prodHours};
+  t(`建議機型：需 ${fmt(demandLph)} L/h — 依此產水需求向設備商選型（示範版不含機型與價目）`);
+  if(machineSel.kwFull){
+    machineSel.powerYr = machineSel.kwFull*0.8*machineSel.runH*inp.daysPerMonth*12*inp.elecRate;
+    t(`設備用電 = 滿載 ${machineSel.kwFull} kW × 80%（正常額定約為滿載 7~8 成）× ${fmt1(machineSel.runH)} 小時/天 × ${inp.daysPerMonth} 天 × 12 × $${inp.elecRate}/度 = $${fmt(machineSel.powerYr)}/年`);
+  }else{
+    machineSel.powerYr = 0;
+    t(`設備用電：${machineSel.name} 功耗規格未確認，暫以 0 計（需補）`);
+  }
+
+  // --- 匯總 ---
+  const powerCost = inp.mode==='original' ? 0 : machineSel.powerYr;
+  const gross = waterSaveYr + steamSaveYr + chemSaveYr + elecSaveYr;
+  const netLow = gross - inp.consumHigh - inp.maint - powerCost;
+  const netHigh = gross - inp.consumLow - inp.maint - powerCost;
+  t(`毛節省 = 水 $${fmt(waterSaveYr)} + 蒸汽 $${fmt(steamSaveYr)} + 洗劑 $${fmt(chemSaveYr)} + 電 $${fmt(elecSaveYr)} = $${fmt(gross)}/年`);
+  t(`淨節省 = 毛節省 − 耗材（$${fmt(inp.consumLow)}~$${fmt(inp.consumHigh)}）− 保養 $${fmt(inp.maint)} − 設備用電 $${fmt(powerCost)} = $${fmt(netLow)} ~ $${fmt(netHigh)}/年`);
+  const pbLow = netHigh>0? inp.equip/netHigh : null;
+  const pbHigh = netLow>0? inp.equip/netLow : null;
+  t(`回收期（只靠省成本）= 設備 $${fmt(inp.equip)} ÷ 淨節省 = ${pbLow?pbLow.toFixed(1):'—'} ~ ${pbHigh?pbHigh.toFixed(1):'算不回來'} 年`);
+
+  // --- 產能 ---
+  const capMult = 1/(1-inp.timeReduce/100);
+  const newTons = tonsMonth*capMult;
+  const released = newTons - tonsMonth;
+  t(`洗程時間縮短 ${inp.timeReduce}% → 產能倍數 = 1÷(1−${inp.timeReduce}%) = ${capMult.toFixed(2)} 倍`);
+  t(`產能 ${fmt1(tonsMonth)} → ${fmt1(newTons)} 噸/月；釋放 ${fmt1(released)} 噸/月（洗衣端理論值，烘乾人力另評估）`);
+  const scenarios = [0.3,0.5,1.0].map(u=>{
+    const kgYr = released*1000*12*u;
+    const contribLow = kgYr*inp.marginLow, contribHigh = kgYr*inp.marginHigh;
+    return {u, tonsMo:released*u,
+      contribLow, contribHigh,
+      pbLow: (netHigh+contribHigh)>0? inp.equip/(netHigh+contribHigh):null,
+      pbHigh:(netLow+contribLow)>0? inp.equip/(netLow+contribLow):null};
+  });
+  scenarios.forEach(s=>t(`外單情境 ${pct(s.u)}：${fmt1(s.tonsMo)} 噸/月 × 12 × $${inp.marginLow}~$${inp.marginHigh}/kg = $${fmt(s.contribLow)}~$${fmt(s.contribHigh)}/年 → 回收期 ${s.pbLow?s.pbLow.toFixed(1):'—'}~${s.pbHigh?s.pbHigh.toFixed(1):'—'} 年`));
+
+  return {kgDay, tonsMonth, bathsBefore, waterSavePct, theoWater, basisWater,
+    ionizedDay, ionizedYrM3, consumCalcYr, demandLph, machineSel, powerCost,
+    waterCostMonth, waterSaveYr, steamCostMonth, steamSaveYr, chemMonth, chemSaveYr,
+    washerElecMonth, elecSaveYr, gross, netLow, netHigh, pbLow, pbHigh,
+    capMult, newTons, released, scenarios, warnings:W, turnbacks:TB, trace:T};
+}
+function fmt(x){ return Math.round(x).toLocaleString('en-US'); }
+function fmt1(x){ return (Math.round(x*10)/10).toLocaleString('en-US'); }
+function pct(x){ return Math.round(x*100)+'%'; }
+
+/* 純文字解析：從貼上的問卷/摘要/email 抓欄位。回傳 [{id,label,value,note}]，不碰畫面。 */
+function parseClientText(text){
+  const F=[]; const push=(id,label,value,note)=>F.push({id,label,value,note:note||''});
+  const num=s=>parseFloat(String(s).replace(/,/g,''));
+  const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const whole=text;
+
+  // 機台配置："2*50kg, 1*9kg" 或 「每台約 100 公斤」＋「30 台」→ 一律輸出成 容量×台數 列表
+  let combos=[],m,re=/(\d+)\s*[*x×]\s*([\d.]+)\s*(?:kg|公斤)/gi;
+  while((m=re.exec(whole))) combos.push({n:+m[1],kg:num(m[2])});
+  let machinesN=null;
+  if(combos.length){
+    machinesN=combos.reduce((a,c)=>a+c.n,0);
+    push('machines','洗衣機配置',combos.map(c=>({kg:c.kg,n:c.n})),combos.map(c=>`${c.kg}kg×${c.n}台`).join('＋'));
+  }else{
+    const mm=whole.match(/(\d+)\s*(?:台|machines)/i);
+    if(mm) machinesN=+mm[1];
+    let capVal=null;
+    const cm=whole.match(/(?:每台約?|capacity[^\d]{0,30})\s*([\d.]+)\s*(?:公斤|kg)/i);
+    if(cm) capVal=num(cm[1]);
+    else for(const L of lines){
+      if(/capacity|單機容量/i.test(L)){
+        const n2=L.replace(/\(kg\)/ig,'').match(/([\d.]+)/);
+        if(n2) capVal=num(n2[1]);
+        break;
+      }
+    }
+    if(capVal) push('machines','洗衣機配置',[{kg:capVal,n:machinesN||1}], machinesN?`${capVal}kg×${machinesN}台`:'只抓到容量，台數請確認');
+  }
+  // 每日輪數（每台平均）：優先「每台每天/Average X」，其次「總計÷台數」，最後裸數字
+  const percyc=whole.match(/(?:每台每天|Average)[^\d]{0,10}([\d.]+)\s*(?:趟|次|cycles?)/i);
+  const cycTotal=whole.match(/(?:總計|total)[^\d]{0,10}([\d,]+)\s*(?:趟|輪|cycles?)/i);
+  const cycAny=whole.match(/([\d,]+)\s*(?:趟|輪|cycles?)\s*\/?\s*(?:天|day)/i) || whole.match(/([\d,]+)\s*cycles?/i);
+  if(percyc) push('cyclesPerDay','每日輪數（每台平均）',num(percyc[1]));
+  else if(cycTotal&&machinesN) push('cyclesPerDay','每日輪數（每台平均）',Math.round(num(cycTotal[1])/machinesN*10)/10,`全廠總計 ${cycTotal[1]} 輪 ÷ ${machinesN} 台`);
+  else if(cycAny) push('cyclesPerDay','每日輪數（每台平均）',num(cycAny[1]),'原文未標明是每台或全廠總計，已當「每台輪數」用，請確認');
+  // 每月天數（優先找有「月/month」關鍵字的行，避免抓到別的天數）
+  let daysDone=false;
+  for(const L of lines){
+    if(/month|每月|月/i.test(L)){
+      const d=L.match(/([\d]+)\s*(?:days?|天)/i);
+      if(d){ push('daysPerMonth','每月營運天數',+d[1]); daysDone=true; break; }
+    }
+  }
+  if(!daysDone){
+    const d2=whole.match(/(\d+)\s*days\b/i) || whole.match(/(\d+)\s*天/);
+    if(d2) push('daysPerMonth','每月營運天數',+d2[1],'原文沒寫明是每月，請確認');
+  }
+  // 每日用水：優先關鍵字行；公升自動換噸
+  let waterDone=false;
+  for(const L of lines){
+    if(/每日耗水|daily water|用水量|water consumption/i.test(L)){
+      const w=L.match(/([\d,.]+)\s*(?:公升|liters?|L\b)/i);
+      const w2=L.match(/([\d,.]+)\s*(?:噸|tons?|m³|cubic)/i);
+      if(w){ push('reportedWater','每日用水（噸）',Math.round(num(w[1])/1000*10)/10,`原文 ${w[1]} 公升`); waterDone=true; break; }
+      if(w2){ push('reportedWater','每日用水（噸）',num(w2[1])); waterDone=true; break; }
+    }
+  }
+  if(!waterDone){
+    const ws=[...whole.matchAll(/([\d,.]+)\s*(?:噸|tons?)/gi)].map(x=>num(x[1]));
+    if(ws.length) push('reportedWater','每日用水（噸）',ws[0], ws.length>1?`⚠ 偵測到多個噸數（${ws.join('、')}），已取第一個，請確認不是儲水槽容量`:'請確認是每日用水');
+  }
+  // 化學洗劑月費：找有洗劑關鍵字的行抓金額
+  for(const L of lines){
+    if(/洗劑|chemical|detergent|bleach|fabcon/i.test(L)){
+      const c=L.match(/(?:USD|US\$|\$)\s*([\d,]+(?:\.\d+)?)/i);
+      if(c){ push('chemMonthly','化學洗劑月費（US$）',num(c[1])); break; }
+    }
+  }
+  // 蒸汽有無
+  for(const L of lines){
+    if(/蒸汽|蒸氣|steam/i.test(L)){
+      if(/無|no\b|without/i.test(L)) push('hasSteam','蒸汽加熱',false,'原文寫無蒸汽');
+      else if(/有|yes/i.test(L)) push('hasSteam','蒸汽加熱',true);
+      break;
+    }
+  }
+  // 洗程結構
+  if(/no pre-?wash|無預洗|0\s*預洗/i.test(whole)) push('bathsPre','預洗次數',0);
+  else{ const p=whole.match(/(\d+)\s*(?:預洗|pre-?wash)/i); if(p) push('bathsPre','預洗次數',+p[1]); }
+  const mn=whole.match(/(\d+)\s*(?:主洗|main wash)/i) || whole.match(/one main wash/i);
+  if(mn) push('bathsMain','主洗次數', mn[1]?+mn[1]:1);
+  if(/multiple rinses|多次漂洗|多次潤洗/i.test(whole)) push('bathsRinse','漂洗次數',3,'原文只寫「多次」，暫抓 3，要 turn-back 確認');
+  else{ const r=whole.match(/(\d+)\s*(?:漂洗|潤洗|rinses?)/i); if(r) push('bathsRinse','漂洗次數',+r[1]); }
+  return F;
+}
+</script>
+
+<script>
+const PRESETS = {
+  demo: {
+    clientName:'Demo Laundry (示範)', clientType:'laundry',
+    machines:[{kg:100,n:10}], cyclesPerDay:6, daysPerMonth:26,
+    bathsPre:0, bathsMain:1, bathsRinse:3, washMin:60, timeReduce:40,
+    hasSteam:false, ironingKcal:0, reportedWater:40, chemMonthly:'',
+    waterFresh:1.0, waterSewer:0.3, elecRate:0.20, fuelPrice:1.0, fxLabel:'US$', fx:1,
+    equip:100000, consumLow:10000, consumHigh:15000, maint:2000,
+    marginLow:0.20, marginHigh:0.40, elecInclude:true, washerKWh:6,
+    chemPerKg:0.03, waterBasisMode:'auto',
+    note:'示範資料，全部為虛構數字，僅供展示計算流程。'
+  }
+};
+
+/* 國家單價包：由 Claude 查證後內建；離線網頁無法自己上網查，要加新國家跟 Claude 說一聲 */
+const COUNTRY = {
+  palau: { waterFresh:1.775, waterSewer:2.459, elecRate:0.50, fuelPrice:1.25, fxLabel:'NT$', fx:32.5 },
+  ph:    { waterFresh:1.07,  waterSewer:0.17,  elecRate:0.24, fuelPrice:0.71, fxLabel:'PHP', fx:61.7 },
+};
+function applyCountry(k){
+  if(!k) return;
+  for(const [f,v] of Object.entries(COUNTRY[k])){
+    const el=document.getElementById(f);
+    if(el) el.value=v;
+  }
+}
+let advShown=false;
+function toggleAdv(){
+  advShown=!advShown;
+  document.querySelectorAll('.advcard').forEach(c=>c.style.display=advShown?'':'none');
+  document.getElementById('advBtn').textContent=advShown?'隱藏進階設定':'顯示進階設定';
+}
+
+function applyPreset(key){
+  if(!key) return;
+  const p = PRESETS[key];
+  for(const [k,v] of Object.entries(p)){
+    if(k==='machines'){ setMachines(v); continue; }
+    const el = document.getElementById(k);
+    if(!el) continue;
+    if(el.type==='checkbox') el.checked = !!v; else el.value = v;
+  }
+  run();
+}
+
+function setMachines(arr){
+  for(let i=1;i<=3;i++){
+    const a=(arr||[])[i-1]||{};
+    document.getElementById('mkg'+i).value = a.kg ?? '';
+    document.getElementById('mn'+i).value = a.n ?? '';
+  }
+  updateMachineSummary();
+}
+function getMachines(){
+  const arr=[];
+  for(let i=1;i<=3;i++){
+    const kg=parseFloat(document.getElementById('mkg'+i).value), n=parseFloat(document.getElementById('mn'+i).value);
+    if(kg>0&&n>0) arr.push({kg,n});
+  }
+  return arr;
+}
+function updateMachineSummary(){
+  const arr=getMachines(), el=document.getElementById('machineSummary');
+  if(!arr.length){ el.textContent='尚未填機台'; return; }
+  const N=arr.reduce((a,c)=>a+c.n,0), tot=arr.reduce((a,c)=>a+c.kg*c.n,0);
+  el.textContent=`共 ${N} 台；全廠同開一輪 = ${tot} kg（100% 滿載）`;
+}
+
+function readInputs(){
+  const num = id => parseFloat(document.getElementById(id).value)||0;
+  const chk = id => document.getElementById(id).checked;
+  const mach=getMachines();
+  const machN=mach.reduce((a,c)=>a+c.n,0);
+  const machKg=mach.reduce((a,c)=>a+c.kg*c.n,0);
+  return {
+    clientName:document.getElementById('clientName').value,
+    clientType:document.getElementById('clientType').value,
+    machines:mach, machinesDesc:mach.map(c=>`${c.kg}kg×${c.n}台`).join('＋'),
+    kgPerCycle:machKg, cyclesPerDay:num('cyclesPerDay'), totalCycles:num('cyclesPerDay')*machN,
+    daysPerMonth:num('daysPerMonth'),
+    bathsPre:num('bathsPre'), bathsMain:num('bathsMain'), bathsRinse:num('bathsRinse'),
+    washMin:num('washMin'), timeReduce:num('timeReduce'),
+    hasSteam:chk('hasSteam'), ironingKcal:num('ironingKcal'),
+    reportedWaterM3:num('reportedWater'), chemMonthly:num('chemMonthly'), chemPerKg:num('chemPerKg'),
+    waterFresh:num('waterFresh'), waterSewer:num('waterSewer'),
+    waterRate:Math.round((num('waterFresh')+num('waterSewer'))*1000)/1000,
+    elecRate:num('elecRate'), fuelPrice:num('fuelPrice'),
+    fuelKcal:num('fuelKcal'), fx:num('fx'), fxLabel:document.getElementById('fxLabel').value||'當地幣',
+    equip:num('equip'), consumLow:num('consumLow'), consumHigh:num('consumHigh'), maint:num('maint'),
+    marginLow:num('marginLow'), marginHigh:num('marginHigh'),
+    lpkgBath:num('lpkgBath'), bathsAfter:num('bathsAfter'),
+    heatShare:num('heatShare'), deltaT:num('deltaT'), boilerEff:num('boilerEff'),
+    residual:num('residual'), latent:num('latent'), dryerEff:num('dryerEff'),
+    prodHours:num('prodHours'), consumRate:num('consumRate'),
+    elecInclude:chk('elecInclude'), washerKWh:num('washerKWh'),
+    waterBasisMode:document.getElementById('waterBasisMode').value,
+    mode:document.querySelector('input[name=mode]:checked').value
+  };
+}
+
+let lastResult=null;
+function run(){
+  const inp = readInputs();
+  if(!inp.kgPerCycle || !inp.cyclesPerDay){ alert('請至少填「洗衣機配置」與「每日輪數」'); return; }
+  const r = calcCore(inp); lastResult={r,inp};
+  document.getElementById('out').style.display='block';
+
+  // 防呆
+  const wDiv = document.getElementById('warnings');
+  wDiv.innerHTML = r.warnings.length? r.warnings.map(w=>`<div class="alert ${w.lv==='ok'?'ok':w.lv==='bad'?'bad':'warn'}">${w.msg}</div>`).join('') : '<div class="alert ok">沒有發現異常。</div>';
+  const presetKey = document.getElementById('preset').value;
+  if(presetKey && PRESETS[presetKey].note) wDiv.innerHTML += `<div class="alert warn">📎 範本備註：${PRESETS[presetKey].note}</div>`;
+
+  // 基準
+  const local = x => `${inp.fxLabel} ${fmt(x*inp.fx)}`;
+  document.getElementById('baseline').innerHTML = `
+  <div class="kpis">
+    <div class="kpi"><div class="t">洗滌量（100% 產能）</div><div class="v">${fmt1(r.tonsMonth)} 噸/月</div><div class="s">${fmt(r.kgDay)} kg/天 × ${inp.daysPerMonth} 天</div></div>
+    <div class="kpi"><div class="t">水費基準</div><div class="v">US$ ${fmt(r.waterCostMonth)}</div><div class="s">/月・基準 ${fmt1(r.basisWater)} 噸/天</div></div>
+    ${inp.hasSteam?`<div class="kpi"><div class="t">蒸汽燃料費</div><div class="v">US$ ${fmt(r.steamCostMonth)}</div><div class="s">/月</div></div>`:'<div class="kpi"><div class="t">蒸汽</div><div class="v">無</div><div class="s">此客戶無蒸汽加熱</div></div>'}
+    <div class="kpi"><div class="t">化學洗劑</div><div class="v">US$ ${fmt(r.chemMonth)}</div><div class="s">/月</div></div>
+    ${inp.elecInclude?`<div class="kpi"><div class="t">洗衣機電費（估）</div><div class="v">US$ ${fmt(r.washerElecMonth*inp.elecRate)}</div><div class="s">/月・${fmt(r.washerElecMonth)} 度</div></div>`:''}
+  </div>`;
+
+  // 第一層節省
+  document.getElementById('savings').innerHTML = `
+  <table><tr><th>項目</th><th class="num">年節省（US$）</th><th class="num">約合 ${inp.fxLabel}</th></tr>
+    <tr><td>水費（省 ${pct(r.waterSavePct)}）</td><td class="num">${fmt(r.waterSaveYr)}</td><td class="num">${fmt(r.waterSaveYr*inp.fx)}</td></tr>
+    <tr><td>蒸汽燃料</td><td class="num">${fmt(r.steamSaveYr)}</td><td class="num">${fmt(r.steamSaveYr*inp.fx)}</td></tr>
+    <tr><td>化學洗劑（省 100%）</td><td class="num">${fmt(r.chemSaveYr)}</td><td class="num">${fmt(r.chemSaveYr*inp.fx)}</td></tr>
+    ${inp.elecInclude?`<tr><td>洗衣機用電（未確認）</td><td class="num">${fmt(r.elecSaveYr)}</td><td class="num">${fmt(r.elecSaveYr*inp.fx)}</td></tr>`:''}
+    <tr><th>毛節省</th><th class="num">${fmt(r.gross)}</th><th class="num">${fmt(r.gross*inp.fx)}</th></tr>
+    <tr><td>− 年新增耗材</td><td class="num">−${fmt(inp.consumLow)} ~ −${fmt(inp.consumHigh)}</td><td></td></tr>
+    <tr><td>− 年保養</td><td class="num">−${fmt(inp.maint)}</td><td></td></tr>
+    <tr><td>− 設備用電（滿載×80%）</td><td class="num">−${fmt(r.powerCost)}</td><td></td></tr>
+    <tr><th>年度淨節省</th><th class="num">${fmt(r.netLow)} ~ ${fmt(r.netHigh)}</th><th class="num">${fmt(r.netLow*inp.fx)} ~ ${fmt(r.netHigh*inp.fx)}</th></tr>
+  </table>
+  <div class="kpis">
+    <div class="kpi green"><div class="t">回收期（只靠省成本）</div><div class="v">${r.pbLow?r.pbLow.toFixed(1):'—'} ~ ${r.pbHigh?r.pbHigh.toFixed(1):'—'} 年</div><div class="s">設備 US$ ${fmt(inp.equip)}（${local(inp.equip)}）</div></div>
+  </div>`;
+
+  // 第二層產能
+  const showScen = inp.clientType==='laundry';
+  const scenHtml = showScen ? `
+  <table><tr><th>釋放產能利用率</th><th class="num">增接訂單（噸/月）</th><th class="num">年新增邊際貢獻（US$）</th><th class="num">回收期（節省＋新收入）</th></tr>
+  ${r.scenarios.map(s=>`<tr><td>${pct(s.u)}</td><td class="num">${fmt1(s.tonsMo)}</td><td class="num">${fmt(s.contribLow)} ~ ${fmt(s.contribHigh)}</td><td class="num"><b>${s.pbLow?s.pbLow.toFixed(1):'—'} ~ ${s.pbHigh?s.pbHigh.toFixed(1):'—'} 年</b></td></tr>`).join('')}
+  </table>
+  <p class="muted">邊際貢獻＝每公斤收入扣掉水電洗劑等變動成本後剩的。兩層分開呈現：省成本是「幾乎確定」的，新收入是「要去爭取」的，寄給客戶時建議標明。</p>`
+  : `<p class="muted">飯店客戶：多出來的產能怎麼運用（洗更多、縮短工時、留備援）是客戶自己的決策，不替客戶規劃接外單。回收期以第一層「省成本」為準。</p>`;
+  document.getElementById('capacity').innerHTML = `
+  <div class="kpis">
+    <div class="kpi"><div class="t">目前產能</div><div class="v">${fmt1(r.tonsMonth)} 噸/月</div></div>
+    <div class="kpi"><div class="t">導入後產能（時間省 ${inp.timeReduce}%）</div><div class="v">${fmt1(r.newTons)} 噸/月</div><div class="s">×${r.capMult.toFixed(2)} 倍</div></div>
+    <div class="kpi green"><div class="t">可釋放產能</div><div class="v">${fmt1(r.released)} 噸/月</div><div class="s">洗衣端理論值；烘乾、人力、接單能力另評估</div></div>
+  </div>` + scenHtml;
+
+  // 機型初估
+  const ms=r.machineSel;
+  document.getElementById('models').innerHTML = `
+  <div class="kpis">
+    <div class="kpi"><div class="t">離子水需求</div><div class="v">${fmt1(r.ionizedDay)} 噸/天</div><div class="s">節水基準 × 改後缸數比</div></div>
+    <div class="kpi"><div class="t">需要產水速率（${inp.prodHours} 小時/天）</div><div class="v">${fmt(r.demandLph)} L/h</div></div>
+    <div class="kpi green"><div class="t">年耗材（示例費率）</div><div class="v">US$ ${fmt(r.consumCalcYr)}</div><div class="s">② 目前填 ${fmt(inp.consumLow)}~${fmt(inp.consumHigh)}</div></div>
+  </div>
+  <p class="muted">示範版不含特定機型與價目；請以「需要產水速率」向設備商選型，並把設備報價、耗材費率、功耗填入進階設定後重算。</p>`;
+
+  // turn-backs
+  document.getElementById('turnbacks').innerHTML = r.turnbacks.length?
+    r.turnbacks.map((tb,i)=>`<div class="tb"><b>${i+1}. ${tb.zh}</b><div class="en">${tb.en}</div></div>`).join('')
+    : '<p class="muted">目前資料齊全，沒有需要回問的。</p>';
+
+  // trace
+  document.getElementById('trace').innerHTML = `<pre class="trace">${r.trace.join('\n')}</pre>`;
+}
+
+/* --- 快速匯入 --- */
+let parsedFields=[];
+function doParse(){
+  const t=document.getElementById('importText').value;
+  if(!t.trim()){ alert('先把文字貼進上面的框'); return; }
+  parsedFields=parseClientText(t);
+  const div=document.getElementById('parsed');
+  if(!parsedFields.length){
+    div.innerHTML='<div class="alert warn">沒抓到可辨識的欄位。可以改貼原始文字（問卷回覆、摘要表格），或把資料丟給 Claude 說「轉成計算機 JSON」再用匯入 JSON。</div>';
+    return;
+  }
+  div.innerHTML='<table><tr><th>套用</th><th>欄位</th><th>抓到的值</th><th>備註</th></tr>'+
+    parsedFields.map((f,i)=>`<tr><td><input type="checkbox" checked data-i="${i}" class="pchk"></td><td>${f.label}</td><td class="num">${Array.isArray(f.value)?f.value.map(c=>`${c.kg}kg×${c.n}台`).join('＋'):typeof f.value==='boolean'?(f.value?'有':'無'):f.value}</td><td class="muted">${f.note}</td></tr>`).join('')+
+    '</table><button class="btn" onclick="applyParsed()">套用勾選項目並計算</button> <span class="muted">沒抓到的欄位不會被動到；套用後記得檢查防呆警示。</span>';
+}
+function applyParsed(){
+  document.querySelectorAll('.pchk').forEach(c=>{
+    if(!c.checked) return;
+    const f=parsedFields[+c.dataset.i];
+    if(f.id==='machines'){ setMachines(f.value); return; }
+    const el=document.getElementById(f.id);
+    if(!el) return;
+    if(el.type==='checkbox') el.checked=!!f.value; else el.value=f.value;
+  });
+  run();
+}
+function exportJSON(){
+  navigator.clipboard.writeText(JSON.stringify(readInputs(),null,2)).then(()=>alert('已複製目前設定（JSON）。存檔或貼給 Claude 都可以。'));
+}
+function importJSON(){
+  const t=document.getElementById('importText').value.trim();
+  if(!t){ alert('先把 JSON 貼進上面的框'); return; }
+  try{
+    const o=JSON.parse(t);
+    for(const [k,v] of Object.entries(o)){
+      const el=document.getElementById(k) || (k==='reportedWaterM3'? document.getElementById('reportedWater') : null);
+      if(!el) continue;
+      if(el.type==='checkbox') el.checked=!!v; else el.value=v;
+    }
+    if(Array.isArray(o.machines)) setMachines(o.machines);
+    if(o.mode){ const r=document.querySelector(`input[name=mode][value=${o.mode}]`); if(r) r.checked=true; }
+    run();
+  }catch(e){ alert('JSON 格式讀不懂：'+e.message); }
+}
+
+function copyTurnbacks(){
+  if(!lastResult) return;
+  const txt = lastResult.r.turnbacks.map((tb,i)=>`${i+1}. ${tb.en}`).join('\n\n');
+  navigator.clipboard.writeText(txt).then(()=>alert('已複製英文問句'));
+}
+function copyTrace(){
+  if(!lastResult) return;
+  navigator.clipboard.writeText(lastResult.r.trace.join('\n')).then(()=>alert('已複製回推過程'));
+}
+</script>
+</body>
+</html>
